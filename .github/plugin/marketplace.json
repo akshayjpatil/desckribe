@@ -1,0 +1,15 @@
+{
+  "name": "desckribe",
+  "owner": {
+    "name": "akshayjpatil"
+  },
+  "description": "Desckribe upgrade skill",
+  "plugins": [
+    {
+      "name": "desckribe",
+      "source": "./",
+      "description": "Upgrade an npm dependency such as React or Next.js and fix what the new version breaks.",
+      "version": "1.2.0"
+    }
+  ]
+}

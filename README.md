@@ -30,16 +30,16 @@ npx desckribe <package-name>
 
 # Features
 
-| Command                   | Description                                                      |
-| ------------------------- | ---------------------------------------------------------------- |
-| `<package>`               | Usage guide from the package README                              |
-| `--migrate`               | Release notes for the latest version                             |
-| `--migrate <version>`     | Release notes for that version                                   |
-| `--migrate <from> <to>`   | Migration guide for the range                                    |
-| `--set-ai-token`          | Choose AI results (OpenAI key) or raw results                    |
-| `--clear-ai-token`        | Delete the saved setting and key                                 |
-| `--help`, `-h`            | Show help                                                        |
-| `--version`, `-v`         | Show the installed version                                       |
+| Command                 | Description                                   |
+| ----------------------- | --------------------------------------------- |
+| `<package>`             | Usage guide from the package README           |
+| `--migrate`             | Release notes for the latest version          |
+| `--migrate <version>`   | Release notes for that version                |
+| `--migrate <from> <to>` | Migration guide for the range                 |
+| `--set-ai-token`        | Choose AI results (OpenAI key) or raw results |
+| `--clear-ai-token`      | Delete the saved setting and key              |
+| `--help`, `-h`          | Show help                                     |
+| `--version`, `-v`       | Show the installed version                    |
 
 Release notes come from GitHub releases. Set `GITHUB_TOKEN` to raise GitHub's rate limit.
 
@@ -47,12 +47,12 @@ Release notes come from GitHub releases. Set `GITHUB_TOKEN` to raise GitHub's ra
 
 Run these in your project folder. No AI key is needed.
 
-| Command                             | Description                                          |
-| ----------------------------------- | ---------------------------------------------------- |
-| `desckribe upgrade scan`            | List outdated dependencies                           |
-| `desckribe upgrade plan <package>`  | Versions, release notes and affected files           |
-| `desckribe upgrade start <package>` | New branch, run your checks, install new versions    |
-| `desckribe upgrade check`           | Run the checks again and compare with before         |
+| Command                             | Description                                       |
+| ----------------------------------- | ------------------------------------------------- |
+| `desckribe upgrade scan`            | List outdated dependencies                        |
+| `desckribe upgrade plan <package>`  | Versions, release notes and affected files        |
+| `desckribe upgrade start <package>` | New branch, run your checks, install new versions |
+| `desckribe upgrade check`           | Run the checks again and compare with before      |
 
 To have a coding assistant do the code changes too, give it
 [`skills/upgrade-npm-package/SKILL.md`](skills/upgrade-npm-package/SKILL.md).
@@ -60,6 +60,27 @@ Desckribe never commits, merges or pushes.
 
 `start` and `check` run your project's own scripts, so use them only on code you
 trust.
+
+## Use it in your coding assistant
+
+The assistant does the code changes with its own AI model, so no OpenAI key is
+needed. These need desckribe 1.2.0 or newer on npm.
+
+- **Claude Code**: `claude plugin marketplace add akshayjpatil/desckribe`, then
+  `claude plugin install desckribe@desckribe`.
+- **GitHub Copilot CLI**: `copilot plugin marketplace add akshayjpatil/desckribe`,
+  then `copilot plugin install desckribe@desckribe`.
+- **Codex**: `codex plugin marketplace add akshayjpatil/desckribe`, then install
+  Desckribe from the plugin directory.
+- **VS Code**: run "Chat: Install Plugin from Source" and enter
+  `https://github.com/akshayjpatil/desckribe`.
+- **Kiro**: in Powers, add a custom power from that repository URL.
+- **Any MCP client**: run the server with `npx -y desckribe@^1.2.0 mcp`. It has
+  the tools `upgrade_scan`, `upgrade_plan`, `upgrade_start` and `upgrade_check`.
+  `upgrade_start` runs your project's checks, which can take longer than some
+  clients wait for a tool; use the command line if it times out.
+
+Publishing steps for maintainers are in [docs/publishing.md](docs/publishing.md).
 
 ## Use as a library
 
