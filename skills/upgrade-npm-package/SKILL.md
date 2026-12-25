@@ -9,13 +9,16 @@ You make the code changes. `desckribe` does the exact parts: versions, release
 notes, where the package is imported, and comparing the project's checks before
 and after. Run it from the folder that holds the project's `package.json`.
 
+If `npx` cannot find that version, stop and tell the user; do not run an older
+`desckribe`, which has no `upgrade` command.
+
 ## Steps
 
-1. **Pick the package.** If none was named, run `npx desckribe upgrade scan`,
+1. **Pick the package.** If none was named, run `npx -y desckribe@^1.2.0 upgrade scan`,
    show the list and ask which one. Upgrade one package (and the companions
    Desckribe adds to it) per branch.
 
-2. **Start.** Run `npx desckribe upgrade start <package>` (add `--to <version>`
+2. **Start.** Run `npx -y desckribe@^1.2.0 upgrade start <package>` (add `--to <version>`
    for a specific version). It needs a clean git tree and installed
    dependencies. It runs the project's checks, creates a branch and installs the
    new versions. If it stops, fix the cause or tell the user; never use
@@ -35,7 +38,7 @@ and after. Run it from the folder that holds the project's `package.json`.
    affects. The import list is a starting point: also look at config files,
    scripts, types and behaviour that no import shows.
 
-5. **Verify.** Run `npx desckribe upgrade check`. Fix new failures and run it
+5. **Verify.** Run `npx -y desckribe@^1.2.0 upgrade check`. Fix new failures and run it
    again. For checks that already failed before, compare the output and make
    sure you added no new errors.
 

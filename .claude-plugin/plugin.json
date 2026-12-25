@@ -1,0 +1,13 @@
+{
+  "name": "desckribe",
+  "version": "1.2.0",
+  "description": "Upgrade an npm dependency such as React or Next.js and fix what the new version breaks.",
+  "author": {
+    "name": "akshayjpatil",
+    "url": "https://github.com/akshayjpatil"
+  },
+  "homepage": "https://github.com/akshayjpatil/desckribe#readme",
+  "repository": "https://github.com/akshayjpatil/desckribe",
+  "license": "MIT",
+  "keywords": ["npm", "upgrade", "migration", "react", "nextjs"]
+}
