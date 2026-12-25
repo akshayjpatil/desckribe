@@ -13,6 +13,7 @@ import {
 } from '../engine/index.js';
 import { parseArgs } from './args.js';
 import { helpText } from './help.js';
+import { runUpgrade } from './upgrade.js';
 
 export interface KeyChoice {
   /** An OpenAI key, or "raw" for no AI. */
@@ -69,6 +70,8 @@ function printRelease(release: Release, deps: CliDeps): void {
 }
 
 async function execute(argv: string[], deps: CliDeps): Promise<number> {
+  if (argv[0] === 'upgrade') return runUpgrade(argv.slice(1), deps);
+
   const args = parseArgs(argv);
   const print = (line: string) => deps.print(line);
   const progress = <T>(label: string, work: () => Promise<T>) =>

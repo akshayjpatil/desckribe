@@ -8,6 +8,8 @@ ${chalk.bold('Usage:')}
 ${chalk.bold('Options:')}
   ${chalk.green('--migrate [from] [to]')}  Release notes for the latest version, for one version,
                          or a guide for a version range
+  ${chalk.green('upgrade <command>')}      Upgrade a dependency of this project
+                         (run 'desckribe upgrade' for details)
   ${chalk.green('--set-ai-token')}         Choose AI (OpenAI key) or raw results
   ${chalk.green('--clear-ai-token')}       Delete the saved setting and key
   ${chalk.green('--help, -h')}             Show this help menu

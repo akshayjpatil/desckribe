@@ -43,6 +43,24 @@ npx desckribe <package-name>
 
 Release notes come from GitHub releases. Set `GITHUB_TOKEN` to raise GitHub's rate limit.
 
+## Upgrade a dependency
+
+Run these in your project folder. No AI key is needed.
+
+| Command                             | Description                                          |
+| ----------------------------------- | ---------------------------------------------------- |
+| `desckribe upgrade scan`            | List outdated dependencies                           |
+| `desckribe upgrade plan <package>`  | Versions, release notes and affected files           |
+| `desckribe upgrade start <package>` | New branch, run your checks, install new versions    |
+| `desckribe upgrade check`           | Run the checks again and compare with before         |
+
+To have a coding assistant do the code changes too, give it
+[`skills/upgrade-npm-package/SKILL.md`](skills/upgrade-npm-package/SKILL.md).
+Desckribe never commits, merges or pushes.
+
+`start` and `check` run your project's own scripts, so use them only on code you
+trust.
+
 ## Use as a library
 
 ```ts

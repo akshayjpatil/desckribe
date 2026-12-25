@@ -6,3 +6,4 @@ export * from './registry.js';
 export * from './releases.js';
 export * from './types.js';
 export * from './usage.js';
+export * from '../upgrade/index.js';
