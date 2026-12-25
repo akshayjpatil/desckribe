@@ -84,6 +84,21 @@ export async function resolveUpgrade(
 
   add(pkg, to, 'requested');
 
+  // Next still accepts React 18 as a peer, but its App Router runs on 19, so a
+  // new major of Next takes React with it.
+  const major = changes.get('next');
+
+  if (major && semver.major(major.to) > semver.major(major.from)) {
+    for (const [peer, needed] of peerRanges(await doc('next'), major.to)) {
+      if (peer !== 'react' && peer !== 'react-dom') continue;
+      const match = direct.has(peer)
+        ? stableVersions(await doc(peer), needed)[0]
+        : undefined;
+
+      if (match) add(peer, match, `next ${major.to} is built for it`);
+    }
+  }
+
   for (const [leader, change] of [...changes]) {
     for (const name of FAMILIES[leader] ?? []) {
       if (!direct.has(name)) continue;

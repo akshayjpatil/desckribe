@@ -80,8 +80,13 @@ function describe(plan: Plan, print: (line: string) => void): void {
   for (const p of plan.packages) {
     print(`${p.name} ${p.from} -> ${p.to} (${p.reason})`);
     print(
-      `  ${p.notes.notes.length} release notes, imported in ${p.usages.length} places`
+      p.name.startsWith('@types/')
+        ? '  type definitions only; they publish no release notes'
+        : `  ${p.notes.notes.length} release notes, imported in ${p.usages.length} places`
     );
+    for (const problem of p.notes.source === 'none' ? p.notes.problems : []) {
+      print(`  no notes: ${problem}`);
+    }
   }
   for (const warning of plan.warnings) print(`Warning: ${warning}`);
   print(
@@ -91,8 +96,14 @@ function describe(plan: Plan, print: (line: string) => void): void {
   );
 }
 
-function outputs(results: CheckResult[], print: (line: string) => void) {
-  for (const r of results) print(`\n--- ${r.command} ---\n${r.output.trim()}`);
+function outputs(
+  label: string,
+  results: CheckResult[],
+  print: (line: string) => void
+) {
+  for (const r of results) {
+    print(`\n--- ${label}: ${r.command} ---\n${r.output.trim()}`);
+  }
 }
 
 export async function runUpgrade(
@@ -154,6 +165,9 @@ export async function runUpgrade(
         describe(started.plan, print);
         print(`Full plan with release notes: ${started.report}`);
         for (const guide of started.guides) print(`Guide: ${guide}`);
+        if (started.guides.length === 0) {
+          print('Guides: the new versions ship none');
+        }
         for (const r of failing) {
           print(`Already failing before the upgrade: ${r.command}`);
         }
@@ -171,8 +185,8 @@ export async function runUpgrade(
           print(`Passed: ${checked.passed.join(', ')}`);
         }
         for (const warning of checked.warnings) print(`Warning: ${warning}`);
-        outputs(checked.newFailures, print);
-        outputs(checked.stillFailing, print);
+        outputs('NEW failure', checked.newFailures, print);
+        outputs('failed before too', checked.stillFailing, print);
       }
 
       return checked.status === 'passed' ? 0 : 1;
