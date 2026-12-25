@@ -159,6 +159,23 @@ describe('choosing versions', () => {
     expect(result.warnings).toEqual([expect.stringContaining('stuck 1.0.0')]);
   });
 
+  it('takes React along with a new major of Next', async () => {
+    const result = await resolveUpgrade(
+      project({ next: '14.0.0', react: '18.2.0' }),
+      'next',
+      undefined,
+      registry({
+        ...REACT,
+        next: { '14.0.0': {}, '16.0.0': peers({ react: '^18 || ^19' }) },
+      })
+    );
+
+    expect(result.changes.map((c) => `${c.name}@${c.to}`)).toEqual([
+      'next@16.0.0',
+      'react@19.1.0',
+    ]);
+  });
+
   it('refuses a package that is absent or already current', async () => {
     const fetch = registry(REACT);
 

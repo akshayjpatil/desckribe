@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DesckribeError } from '../engine/errors.js';
@@ -101,8 +102,19 @@ export function isRelevantGuide(
   return major > parseInt(from, 10) && major <= parseInt(to, 10);
 }
 
+/** Next ships guides for two routers; keep those for the one in use. */
+function otherRouter(dir: string): RegExp | null {
+  const has = (name: string) =>
+    existsSync(path.join(dir, name)) || existsSync(path.join(dir, 'src', name));
+
+  if (has('app') === has('pages')) return null;
+
+  return has('app') ? /[/\\]pages[/\\]/ : /[/\\]app[/\\]/;
+}
+
 async function findGuides(dir: string, plan: Plan): Promise<string[]> {
   const guides: string[] = [];
+  const other = otherRouter(dir);
 
   for (const { name, from, to } of plan.packages) {
     for (let folder = dir; ; folder = path.dirname(folder)) {
@@ -112,9 +124,18 @@ async function findGuides(dir: string, plan: Plan): Promise<string[]> {
         const files = await readdir(root, { recursive: true });
         guides.push(
           ...files
-            .filter((file) => isRelevantGuide(file, from, to))
+            .filter(
+              (file) =>
+                isRelevantGuide(file, from, to) &&
+                !(name === 'next' && other?.test(`/${file}`))
+            )
             .map((file) => path.relative(dir, path.join(root, file)))
-            .sort()
+            // Version-by-version guides are the ones to read first.
+            .sort(
+              (a, b) =>
+                Number(/version-\d/.test(b)) - Number(/version-\d/.test(a)) ||
+                a.localeCompare(b)
+            )
         );
         break;
       } catch {
@@ -160,9 +181,19 @@ export async function startUpgrade(
   }
 
   const plan = await planUpgrade(project, pkg, wanted, deps);
+  const branch = `desckribe/${plan.target.name.replace(/^@/, '').replace(/[^\w.-]+/g, '-')}-${plan.target.to}`;
+  const exists = await run(
+    ['git', 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`],
+    project.dir
+  );
+
+  if (exists.code === 0) {
+    throw new DesckribeError(
+      `Branch ${branch} already exists from an earlier attempt. Switch to it, or delete it to start over.`
+    );
+  }
   const base = await git(run, project.dir, 'rev-parse', 'HEAD');
   const baseline = await runChecks(project, run);
-  const branch = `desckribe/${plan.target.name.replace(/^@/, '').replace(/[^\w.-]+/g, '-')}-${plan.target.to}`;
 
   // The checks may have written files; those are not part of the upgrade.
   const left = await git(run, project.dir, 'status', '--porcelain', '--', '.');

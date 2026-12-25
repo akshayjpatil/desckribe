@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { stripVTControlCharacters } from 'node:util';
 import type { Project } from './project.js';
 
 export interface CheckResult {
@@ -30,7 +31,7 @@ export const exec: Exec = (argv, cwd) =>
       cwd,
       shell: windows,
       detached: !windows,
-      env: { ...process.env, CI: '1' },
+      env: { ...process.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
@@ -45,7 +46,8 @@ export const exec: Exec = (argv, cwd) =>
     }, TIMEOUT_MS);
     const done = (code: number) => {
       clearTimeout(timer);
-      resolve({ code, output: output.slice(-TAIL) });
+      // Some tools colour their output even when told not to.
+      resolve({ code, output: stripVTControlCharacters(output).slice(-TAIL) });
     };
 
     child.stdout.on('data', collect);

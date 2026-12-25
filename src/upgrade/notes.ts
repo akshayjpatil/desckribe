@@ -97,7 +97,12 @@ export async function collectNotes(
       return { source: 'github-releases', notes, problems };
     }
   } catch (error) {
-    problems.push(`GitHub releases: ${(error as Error).message}`);
+    const { status, message } = error as Error & { status?: number };
+    problems.push(
+      status === 401
+        ? 'GitHub releases: GITHUB_TOKEN was rejected; unset or replace it'
+        : `GitHub releases: ${message}`
+    );
   }
 
   try {
