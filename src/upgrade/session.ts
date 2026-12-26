@@ -5,7 +5,13 @@ import { DesckribeError } from '../engine/errors.js';
 import type { Deps } from '../engine/types.js';
 import { planMarkdown, planUpgrade, type Plan } from './plan.js';
 import { readProject, type Project } from './project.js';
-import { exec, runChecks, type CheckResult, type Exec } from './verify.js';
+import {
+  exec,
+  runChecks,
+  TAIL,
+  type CheckResult,
+  type Exec,
+} from './verify.js';
 
 /** Desckribe's working folder inside the project. It ignores itself in git. */
 const FOLDER = '.desckribe';
@@ -70,10 +76,15 @@ export function installCommands(project: Project, plan: Plan): string[][] {
 
   // npm resolves peers across the whole command, so it gets everything at once
   // and keeps each package in the section it is already in.
-  const specs = plan.packages.map((p) => ({
-    spec: `${p.name}@${p.to}`,
-    type: project.dependencies.find((d) => d.name === p.name)!.type,
-  }));
+  const specs = plan.packages.map((p) => {
+    const { range, type } = project.dependencies.find(
+      (d) => d.name === p.name
+    )!;
+    // Asking for an exact version would turn "^18.3.1" into a pin.
+    const prefix = /^[\^~]/.exec(range)?.[0] ?? '';
+
+    return { spec: `${p.name}@${prefix}${p.to}`, type };
+  });
 
   if (pm === 'npm') return [['npm', 'install', ...specs.map((s) => s.spec)]];
 
@@ -147,6 +158,19 @@ async function findGuides(dir: string, plan: Plan): Promise<string[]> {
   return guides;
 }
 
+/** What the package manager said about unmet peer dependencies. */
+export function peerWarnings(output: string): string[] {
+  const lines = output
+    .split('\n')
+    .filter((line) =>
+      /(?:unmet|incorrect|missing|invalid) peer|peer dep.*(?:missing|unmet)/i.test(
+        line
+      )
+    );
+
+  return [...new Set(lines.map((line) => line.trim()))].slice(0, 30);
+}
+
 export async function startUpgrade(
   dir: string,
   pkg: string,
@@ -213,15 +237,20 @@ export async function startUpgrade(
     `${JSON.stringify(session, null, 2)}\n`
   );
 
+  // Only the last install sees the finished set of versions.
+  let installed = '';
+
   for (const argv of installCommands(project, plan)) {
     const { code, output } = await run(argv, project.dir);
 
     if (code !== 0) {
       throw new DesckribeError(
-        `"${argv.join(' ')}" failed on branch ${branch}. Do not force it; read the error, then adjust versions.\n${output}`
+        `"${argv.join(' ')}" failed on branch ${branch}. Do not force it; read the error, then adjust versions.\n${output.slice(-TAIL)}`
       );
     }
+    installed = output;
   }
+  plan.warnings.push(...peerWarnings(installed));
   if (left) {
     plan.warnings.push(
       `The checks left files behind before the upgrade: ${left}`
@@ -267,7 +296,11 @@ export async function checkUpgrade(
 
   for (const before of session.baseline) {
     const { code, output } = await run(before.command.split(' '), project.dir);
-    results.push({ ...before, passed: code === 0, output });
+    results.push({
+      ...before,
+      passed: code === 0,
+      output: output.slice(-TAIL),
+    });
   }
 
   const failedBefore = new Set(

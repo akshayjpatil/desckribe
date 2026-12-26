@@ -21,7 +21,9 @@ export type Exec = (
 ) => Promise<{ code: number; output: string }>;
 
 const TIMEOUT_MS = 10 * 60 * 1000;
-const TAIL = 4000;
+export const TAIL = 4000;
+/** Install warnings come early in the output, so more than the tail is kept. */
+const KEPT = 200_000;
 
 export const exec: Exec = (argv, cwd) =>
   new Promise((resolve) => {
@@ -36,7 +38,7 @@ export const exec: Exec = (argv, cwd) =>
     });
     let output = '';
     const collect = (chunk: Buffer) => {
-      output = (output + chunk.toString()).slice(-TAIL);
+      output = (output + chunk.toString()).slice(-KEPT);
     };
     const timer = setTimeout(() => {
       output += '\nTimed out after 10 minutes';
@@ -47,7 +49,7 @@ export const exec: Exec = (argv, cwd) =>
     const done = (code: number) => {
       clearTimeout(timer);
       // Some tools colour their output even when told not to.
-      resolve({ code, output: stripVTControlCharacters(output).slice(-TAIL) });
+      resolve({ code, output: stripVTControlCharacters(output) });
     };
 
     child.stdout.on('data', collect);
@@ -99,7 +101,7 @@ export async function runChecks(
       name,
       command: argv.join(' '),
       passed: code === 0,
-      output,
+      output: output.slice(-TAIL),
     });
   }
 

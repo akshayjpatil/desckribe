@@ -14,6 +14,7 @@ import {
   installCommands,
   isRelevantGuide,
   parseChangelog,
+  peerWarnings,
   planUpgrade,
   readProject,
   resolveUpgrade,
@@ -264,6 +265,28 @@ describe('choosing versions', () => {
     expect(moved).toEqual(['react@19.1.0', 'router@2.0.0', 'plugin@2.0.0']);
   });
 
+  it('warns about a peer that the new version newly requires', async () => {
+    const result = await resolveUpgrade(
+      project({ react: '18.2.0', rtl: '15.0.0' }),
+      'react',
+      undefined,
+      registry({
+        ...REACT,
+        rtl: {
+          '15.0.0': peers({ react: '^18' }),
+          '16.0.0': {
+            peerDependencies: { react: '^19', dom: '^10', extra: '*' },
+            peerDependenciesMeta: { extra: { optional: true } },
+          },
+        },
+      })
+    );
+
+    expect(result.warnings).toEqual([
+      expect.stringContaining('rtl 16.0.0 now needs dom ^10'),
+    ]);
+  });
+
   it('refuses a package that is absent or already current', async () => {
     const fetch = registry(REACT);
 
@@ -401,14 +424,22 @@ describe('checks', () => {
     const deps = { react: '18.2.0', '@types/react': '18.2.0' };
 
     expect(installCommands(project(deps), plan)).toEqual([
-      ['npm', 'install', 'react@19.1.0', '@types/react@19.1.0'],
+      ['npm', 'install', 'react@^19.1.0', '@types/react@^19.1.0'],
     ]);
     expect(
       installCommands({ ...project(deps), packageManager: 'pnpm' }, plan)
     ).toEqual([
-      ['pnpm', 'add', 'react@19.1.0'],
-      ['pnpm', 'add', '--dev', '@types/react@19.1.0'],
+      ['pnpm', 'add', 'react@^19.1.0'],
+      ['pnpm', 'add', '--dev', '@types/react@^19.1.0'],
     ]);
+  });
+
+  it('picks the peer complaints out of the install output', () => {
+    expect(
+      peerWarnings(
+        'info ok\nwarning " > a@1" has unmet peer dependency "b@^2".\nwarning deprecated c\nwarning "d > e@1" has incorrect peer dependency "f@^1".'
+      )
+    ).toHaveLength(2);
   });
 
   it('picks guides for the majors being crossed', () => {

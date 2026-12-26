@@ -188,7 +188,22 @@ export async function resolveUpgrade(
       for (const [peer, needed] of peers) {
         const current = changes.get(peer)?.to ?? direct.get(peer);
 
-        if (!current || !semver.validRange(needed)) continue;
+        if (!current) {
+          const info = (await doc(change.name)).versions;
+
+          // Only what this upgrade introduces; the old version's gaps are the
+          // project's existing setup.
+          if (
+            !info[change.to].peerDependenciesMeta?.[peer]?.optional &&
+            !info[change.from]?.peerDependencies?.[peer]
+          ) {
+            warnings.push(
+              `${change.name} ${change.to} now needs ${peer} ${needed}, which the project does not list: add it`
+            );
+          }
+          continue;
+        }
+        if (!semver.validRange(needed)) continue;
         if (satisfies(current, needed)) continue;
         const match = nearest(stableVersions(await doc(peer), needed), current);
 
