@@ -4,7 +4,7 @@ Lightweight AI driven CLI tool to help you in understanding and upgrading NPM pa
 
 ## Getting started
 
-This is AI powered which is optional. You can use an OPENAI_API_KEY of your own to power this CLI tool. Visit [here](https://platform.openai.com/) for more about OpenAI API keys. Either you can manually add one to the `~/.desckriberc` or just run this command and it will prompt you to enter an API key and it will automatically save it for you locally. While running it for the first time it will prompt you to choose if you want raw results or AI driven.
+This is AI powered which is optional. You can use an OPENAI_API_KEY of your own to power this CLI tool. Node 18 or newer is required. Visit [here](https://platform.openai.com/) for more about OpenAI API keys. Either you can manually add one to the `~/.desckriberc` or just run this command and it will prompt you to enter an API key and it will automatically save it for you locally. While running it for the first time it will prompt you to choose if you want raw results or AI driven.
 
 ### Option 1: With npm
 
@@ -30,13 +30,39 @@ npx desckribe <package-name>
 
 # Features
 
-| Command                                 | Default | Description                                                                                                                                                                                                                                 |
-| --------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--migrate <from-version> <to-version>` | -       | If only `from-version` provided it will fetch release notes for that version, if `to-version` is also given then it will fetch the migration guide for the range. If nothing is provided it will fetch release notes for the latest version |
-| `--set-ai-token`                        | false   | Delete the saved OpenAI API key from local config                                                                                                                                                                                           |
-| `--clear-ai-token`                      | false   | Delete the saved OpenAI API key from local config                                                                                                                                                                                           |
-| `--help` `-h`                           | false   | Will print all commands and instructions notes                                                                                                                                                                                              |
-| `--version` `-v`                        | false   | Will print the installed version                                                                                                                                                                                                            |
+| Command                   | Description                                                      |
+| ------------------------- | ---------------------------------------------------------------- |
+| `<package>`               | Usage guide from the package README                              |
+| `--migrate`               | Release notes for the latest version                             |
+| `--migrate <version>`     | Release notes for that version                                   |
+| `--migrate <from> <to>`   | Migration guide for the range                                    |
+| `--set-ai-token`          | Choose AI results (OpenAI key) or raw results                    |
+| `--clear-ai-token`        | Delete the saved setting and key                                 |
+| `--help`, `-h`            | Show help                                                        |
+| `--version`, `-v`         | Show the installed version                                       |
+
+Release notes come from GitHub releases. Set `GITHUB_TOKEN` to raise GitHub's rate limit.
+
+## Use as a library
+
+```ts
+import { getReleasesBetween, githubSource } from 'desckribe';
+
+const releases = await getReleasesBetween('chalk', '4.0.0', '5.0.0', {
+  fetch,
+  github: githubSource(process.env.GITHUB_TOKEN),
+});
+```
+
+## Development
+
+```shell
+npm install
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
 
 # Contributing
 
