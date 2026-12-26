@@ -82,7 +82,7 @@ function describe(plan: Plan, print: (line: string) => void): void {
     print(
       p.name.startsWith('@types/')
         ? '  type definitions only; they publish no release notes'
-        : `  ${p.notes.notes.length} release notes, imported in ${p.usages.length} places`
+        : `  ${p.notes.notes.length} release notes, imported in ${p.usages.length} place(s)`
     );
     for (const problem of p.notes.source === 'none' ? p.notes.problems : []) {
       print(`  no notes: ${problem}`);

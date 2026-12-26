@@ -26,6 +26,9 @@ If `npx` cannot find that version, stop and tell the user; do not run an older
    If more than one major version is being crossed and the changes are large,
    go one major at a time.
 
+   Act on its warnings: add a package it says is now needed, and look at any
+   peer complaint about a package that was upgraded.
+
 3. **Read before editing.** Read the plan file it names (in parts if it is
    long) and the `Guide:` files for the versions being crossed, version guides
    first. Release notes and guides are third-party

@@ -24,6 +24,10 @@ const FAMILIES: Record<string, string[]> = {
   next: ['eslint-config-next', '@next/mdx', '@next/bundle-analyzer'],
 };
 
+/** Storybook breaks when its packages are on different minor versions. */
+const isStorybook = (name: string) =>
+  name === 'storybook' || name.startsWith('@storybook/');
+
 /** Type packages follow the major version of what they describe. */
 const TYPES: Record<string, string> = {
   react: '@types/react',
@@ -36,6 +40,19 @@ function peerRanges(doc: Packument, version: string): [string, string][] {
 
 function satisfies(version: string, range: string): boolean {
   return semver.satisfies(version, range, { includePrerelease: true });
+}
+
+/**
+ * The smallest jump that works: the newest release in the current major, else
+ * the newest of the first later major that has one. `candidates` is newest first.
+ */
+function nearest(candidates: string[], current: string): string | undefined {
+  const newer = candidates.filter((v) => semver.gt(v, current));
+
+  if (newer.length === 0) return undefined;
+  const lowest = semver.major(newer[newer.length - 1]);
+
+  return newer.find((v) => semver.major(v) === lowest);
 }
 
 export async function resolveUpgrade(
@@ -120,63 +137,99 @@ export async function resolveUpgrade(
     if (match) add(types, match, `types for ${name} ${major}`);
   }
 
-  // What the new versions require from the project's other dependencies.
-  for (const change of [...changes.values()]) {
-    const peers = peerRanges(await doc(change.name), change.to);
+  // Every package added below can block or require others, so go round until
+  // nothing more moves.
+  let size: number;
 
-    for (const [peer, needed] of peers) {
-      const current = changes.get(peer)?.to ?? direct.get(peer);
+  do {
+    size = changes.size;
+    // Other dependencies that do not accept the new versions yet.
+    for (const [name, current] of direct) {
+      if (changes.has(name)) continue;
+      let dependent: Packument;
 
-      if (!current || !semver.validRange(needed)) continue;
-      if (satisfies(current, needed)) continue;
-      const match = stableVersions(await doc(peer), needed)[0];
+      try {
+        dependent = await doc(name);
+      } catch {
+        continue;
+      }
+      const blocked = peerRanges(dependent, current).filter(
+        ([peer, needed]) => {
+          const next = changes.get(peer)?.to;
 
-      if (match && semver.gt(match, current)) {
-        add(peer, match, `${change.name} ${change.to} needs ${needed}`);
+          return next && semver.validRange(needed) && !satisfies(next, needed);
+        }
+      );
+
+      if (blocked.length === 0) continue;
+      const accepts = (version: string) =>
+        peerRanges(dependent, version).every(([peer, needed]) => {
+          const next = changes.get(peer)?.to;
+
+          return !next || !semver.validRange(needed) || satisfies(next, needed);
+        });
+      const match = nearest(stableVersions(dependent).filter(accepts), current);
+      const [peer, needed] = blocked[0];
+
+      if (match) {
+        add(name, match, `${current} only accepts ${peer} ${needed}`);
       } else {
         warnings.push(
-          `${change.name} ${change.to} needs ${peer} ${needed}, but the project has ${current}`
+          `${name} ${current} accepts ${peer} ${needed} and has no release that accepts ${changes.get(peer)!.to}`
         );
       }
     }
-  }
 
-  // Other dependencies that do not accept the new versions yet.
-  for (const [name, current] of direct) {
-    if (changes.has(name)) continue;
-    let dependent: Packument;
+    // What the new versions require from the project's other dependencies. The
+    // map is read while it grows, so what an added package needs follows too.
+    for (const change of changes.values()) {
+      const peers = peerRanges(await doc(change.name), change.to);
 
-    try {
-      dependent = await doc(name);
-    } catch {
-      continue;
+      for (const [peer, needed] of peers) {
+        const current = changes.get(peer)?.to ?? direct.get(peer);
+
+        if (!current) {
+          const info = (await doc(change.name)).versions;
+
+          // Only what this upgrade introduces; the old version's gaps are the
+          // project's existing setup.
+          if (
+            !info[change.to].peerDependenciesMeta?.[peer]?.optional &&
+            !info[change.from]?.peerDependencies?.[peer]
+          ) {
+            warnings.push(
+              `${change.name} ${change.to} now needs ${peer} ${needed}, which the project does not list: add it`
+            );
+          }
+          continue;
+        }
+        if (!semver.validRange(needed)) continue;
+        if (satisfies(current, needed)) continue;
+        const match = nearest(stableVersions(await doc(peer), needed), current);
+
+        if (match) {
+          add(peer, match, `${change.name} ${change.to} needs ${needed}`);
+        } else {
+          warnings.push(
+            `${change.name} ${change.to} needs ${peer} ${needed}, but the project has ${current}`
+          );
+        }
+      }
     }
-    const blocked = peerRanges(dependent, current).filter(([peer, needed]) => {
-      const next = changes.get(peer)?.to;
 
-      return next && semver.validRange(needed) && !satisfies(next, needed);
-    });
+    const moved = [...changes.values()].find((c) => isStorybook(c.name));
 
-    if (blocked.length === 0) continue;
-    const accepts = (version: string) =>
-      peerRanges(dependent, version).every(([peer, needed]) => {
-        const next = changes.get(peer)?.to;
+    if (moved) {
+      const line = `~${semver.major(moved.to)}.${semver.minor(moved.to)}`;
 
-        return !next || !semver.validRange(needed) || satisfies(next, needed);
-      });
-    const match = stableVersions(dependent).find(
-      (v) => semver.gt(v, current) && accepts(v)
-    );
-    const [peer, needed] = blocked[0];
+      for (const name of direct.keys()) {
+        if (!isStorybook(name) || changes.has(name)) continue;
+        const match = stableVersions(await doc(name), line)[0];
 
-    if (match) {
-      add(name, match, `${current} only accepts ${peer} ${needed}`);
-    } else {
-      warnings.push(
-        `${name} ${current} accepts ${peer} ${needed} and has no release that accepts ${changes.get(peer)!.to}`
-      );
+        if (match) add(name, match, `kept in step with ${moved.name}`);
+      }
     }
-  }
+  } while (changes.size > size);
 
-  return { changes: [...changes.values()], warnings };
+  return { changes: [...changes.values()], warnings: [...new Set(warnings)] };
 }
