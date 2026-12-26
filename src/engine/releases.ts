@@ -64,7 +64,17 @@ export async function getReleasesBetween(
   }
 
   const wantsPrereleases = low.prerelease.length + high.prerelease.length > 0;
-  const releases = await deps.github.listReleases(await requireRepo(pkg, deps));
+  // Busy repositories have thousands of releases. A whole page of older
+  // versions means nothing further back is wanted.
+  const isOld = (page: Release[]) => {
+    const versions = page.flatMap((r) => tagVersion(r.tag_name, pkg) ?? []);
+
+    return versions.length > 0 && versions.every((v) => semver.lt(v, low));
+  };
+  const releases = await deps.github.listReleases(
+    await requireRepo(pkg, deps),
+    isOld
+  );
   const found = releases
     .flatMap((release) => {
       const version = tagVersion(release.tag_name, pkg);

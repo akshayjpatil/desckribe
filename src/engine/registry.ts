@@ -5,6 +5,8 @@ export interface PackageInfo {
   name: string;
   repo: Repo | null;
   readme: string;
+  /** The package's folder inside its repository, for monorepos. */
+  directory?: string;
 }
 
 export function parseGitHubRepo(url: string): Repo | null {
@@ -33,7 +35,7 @@ export async function resolvePackage(
   }
 
   const data = (await res.json()) as {
-    repository?: string | { url?: string };
+    repository?: string | { url?: string; directory?: string };
     readme?: string;
   };
   const url =
@@ -45,5 +47,9 @@ export async function resolvePackage(
     name,
     repo: url ? parseGitHubRepo(url) : null,
     readme: data.readme ?? '',
+    directory:
+      typeof data.repository === 'object'
+        ? data.repository.directory
+        : undefined,
   };
 }

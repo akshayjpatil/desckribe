@@ -17,7 +17,11 @@ export interface Release {
 export interface ReleaseSource {
   readme(repo: Repo): Promise<string | null>;
   latestRelease(repo: Repo): Promise<Release | null>;
-  listReleases(repo: Repo): Promise<Release[]>;
+  /** Newest first. May stop after a page for which `isOld` returns true. */
+  listReleases(
+    repo: Repo,
+    isOld?: (page: Release[]) => boolean
+  ): Promise<Release[]>;
 }
 
 export interface Deps {

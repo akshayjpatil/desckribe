@@ -35,11 +35,16 @@ export function githubSource(token?: string): ReleaseSource {
 
       return res ? (res.data as Release) : null;
     },
-    async listReleases(repo) {
-      const releases = await octokit.paginate(octokit.rest.repos.listReleases, {
-        ...repo,
-        per_page: 100,
-      });
+    async listReleases(repo, isOld) {
+      const releases = await octokit.paginate(
+        octokit.rest.repos.listReleases,
+        { ...repo, per_page: 100 },
+        (response, done) => {
+          if (isOld?.(response.data as Release[])) done();
+
+          return response.data;
+        }
+      );
 
       return releases as Release[];
     },
