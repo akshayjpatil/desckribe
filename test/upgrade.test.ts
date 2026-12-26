@@ -245,6 +245,25 @@ describe('choosing versions', () => {
     ]);
   });
 
+  it('also moves what only accepts an older version of an added peer', async () => {
+    const result = await resolveUpgrade(
+      project({ react: '18.2.0', router: '1.0.0', plugin: '1.0.0' }),
+      'react',
+      undefined,
+      registry({
+        react: { '18.2.0': {}, '19.1.0': peers({ router: '^2' }) },
+        router: { '1.0.0': {}, '2.0.0': {} },
+        plugin: {
+          '1.0.0': peers({ router: '^1' }),
+          '2.0.0': peers({ router: '^2' }),
+        },
+      })
+    );
+    const moved = result.changes.map((c) => `${c.name}@${c.to}`);
+
+    expect(moved).toEqual(['react@19.1.0', 'router@2.0.0', 'plugin@2.0.0']);
+  });
+
   it('refuses a package that is absent or already current', async () => {
     const fetch = registry(REACT);
 
