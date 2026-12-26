@@ -14,6 +14,7 @@ import {
   installCommands,
   isRelevantGuide,
   parseChangelog,
+  planUpgrade,
   readProject,
   resolveUpgrade,
   scanProject,
@@ -176,6 +177,74 @@ describe('choosing versions', () => {
     ]);
   });
 
+  it('moves a blocked dependency no further than it has to', async () => {
+    const result = await resolveUpgrade(
+      project({
+        react: '18.2.0',
+        icons: '0.3.0',
+        book: '8.0.0',
+        core: '8.0.0',
+      }),
+      'react',
+      undefined,
+      registry({
+        ...REACT,
+        // A release in the current major accepts React 19, so stay there.
+        book: {
+          '8.0.0': peers({ react: '^18' }),
+          '8.6.0': peers({ react: '^18 || ^19', core: '^8.6.0' }),
+          '9.0.0': peers({ react: '^19' }),
+        },
+        // What the moved package itself requires has to follow.
+        core: { '8.0.0': {}, '8.6.0': {}, '9.0.0': {} },
+        // Nothing in the current major does, so take the next one, not the last.
+        icons: {
+          '0.3.0': peers({ react: '^18' }),
+          '1.0.0': peers({ react: '^19' }),
+          '2.0.0': peers({ react: '^19' }),
+        },
+      })
+    );
+    const moved = result.changes.map((c) => `${c.name}@${c.to}`).sort();
+
+    expect(moved).toEqual([
+      'book@8.6.0',
+      'core@8.6.0',
+      'icons@1.0.0',
+      'react@19.1.0',
+    ]);
+  });
+
+  it('keeps the Storybook packages on one minor version', async () => {
+    const result = await resolveUpgrade(
+      project({
+        react: '18.2.0',
+        '@storybook/react': '8.0.0',
+        '@storybook/addon-essentials': '8.0.0',
+        storybook: '8.0.0',
+      }),
+      'react',
+      undefined,
+      registry({
+        ...REACT,
+        '@storybook/react': {
+          '8.0.0': peers({ react: '^18' }),
+          '8.6.1': peers({ react: '^18 || ^19' }),
+        },
+        '@storybook/addon-essentials': { '8.0.0': {}, '8.6.0': {} },
+        storybook: { '8.0.0': {}, '8.6.1': {}, '9.0.0': {} },
+      })
+    );
+    const moved = result.changes.map((c) => `${c.name}@${c.to}`).sort();
+
+    expect(moved).toEqual([
+      '@storybook/addon-essentials@8.6.0',
+      '@storybook/react@8.6.1',
+      'react@19.1.0',
+      'storybook@8.6.1',
+    ]);
+  });
+
   it('refuses a package that is absent or already current', async () => {
     const fetch = registry(REACT);
 
@@ -236,6 +305,32 @@ describe('release notes', () => {
     expect(stop!([release('v3.0.0'), release('v2.0.0')])).toBe(true);
     expect(stop!([release('v4.1.0'), release('v3.0.0')])).toBe(false);
     expect(stop!([release('other@1.0.0')])).toBe(false);
+  });
+});
+
+describe('plan size', () => {
+  it('leaves out notes for companions that stay in their major', async () => {
+    await write('package.json', {});
+    const deps = fakeDeps({ releases: [release('v19.1.0')] });
+    deps.fetch = registry({
+      ...REACT,
+      helper: {
+        '1.0.0': peers({ react: '^18' }),
+        '1.1.0': peers({ react: '^19' }),
+      },
+    });
+    const plan = await planUpgrade(
+      project({ react: '18.2.0', helper: '1.0.0' }),
+      'react',
+      undefined,
+      deps
+    );
+    const sources = plan.packages.map((p) => [p.name, p.notes.source]);
+
+    expect(sources).toEqual([
+      ['react', 'github-releases'],
+      ['helper', 'none'],
+    ]);
   });
 });
 

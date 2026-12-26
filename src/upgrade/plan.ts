@@ -1,3 +1,4 @@
+import semver from 'semver';
 import type { Deps } from '../engine/types.js';
 import { resolveUpgrade, type Change } from './companions.js';
 import { collectNotes, type Notes } from './notes.js';
@@ -17,6 +18,35 @@ export interface Plan {
   checks: string[];
 }
 
+/** Whether semver allows the step to break things. */
+function mayBreak({ from, to }: Change): boolean {
+  return (
+    semver.major(from) !== semver.major(to) ||
+    (semver.major(from) === 0 && semver.minor(from) !== semver.minor(to))
+  );
+}
+
+async function notesFor(
+  change: Change,
+  requested: boolean,
+  deps: Deps
+): Promise<Notes> {
+  const none = (...problems: string[]): Notes => ({
+    source: 'none',
+    notes: [],
+    problems,
+  });
+
+  // @types packages share one repository and publish no notes.
+  if (change.name.startsWith('@types/')) return none();
+  // Every patch note of every companion would bury what matters.
+  if (!requested && !mayBreak(change)) {
+    return none('compatible update of a companion, notes left out');
+  }
+
+  return collectNotes(change.name, change.from, change.to, deps);
+}
+
 export async function planUpgrade(
   project: Project,
   pkg: string,
@@ -32,13 +62,9 @@ export async function planUpgrade(
   const packages: PackagePlan[] = [];
 
   for (const change of changes) {
-    // @types packages share one repository and publish no notes.
-    const notes: Notes = change.name.startsWith('@types/')
-      ? { source: 'none', notes: [], problems: [] }
-      : await collectNotes(change.name, change.from, change.to, deps);
     packages.push({
       ...change,
-      notes,
+      notes: await notesFor(change, change.name === pkg, deps),
       usages: await findUsages(project.dir, change.name),
     });
   }

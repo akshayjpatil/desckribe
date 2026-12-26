@@ -24,6 +24,10 @@ const FAMILIES: Record<string, string[]> = {
   next: ['eslint-config-next', '@next/mdx', '@next/bundle-analyzer'],
 };
 
+/** Storybook breaks when its packages are on different minor versions. */
+const isStorybook = (name: string) =>
+  name === 'storybook' || name.startsWith('@storybook/');
+
 /** Type packages follow the major version of what they describe. */
 const TYPES: Record<string, string> = {
   react: '@types/react',
@@ -36,6 +40,19 @@ function peerRanges(doc: Packument, version: string): [string, string][] {
 
 function satisfies(version: string, range: string): boolean {
   return semver.satisfies(version, range, { includePrerelease: true });
+}
+
+/**
+ * The smallest jump that works: the newest release in the current major, else
+ * the newest of the first later major that has one. `candidates` is newest first.
+ */
+function nearest(candidates: string[], current: string): string | undefined {
+  const newer = candidates.filter((v) => semver.gt(v, current));
+
+  if (newer.length === 0) return undefined;
+  const lowest = semver.major(newer[newer.length - 1]);
+
+  return newer.find((v) => semver.major(v) === lowest);
 }
 
 export async function resolveUpgrade(
@@ -120,27 +137,6 @@ export async function resolveUpgrade(
     if (match) add(types, match, `types for ${name} ${major}`);
   }
 
-  // What the new versions require from the project's other dependencies.
-  for (const change of [...changes.values()]) {
-    const peers = peerRanges(await doc(change.name), change.to);
-
-    for (const [peer, needed] of peers) {
-      const current = changes.get(peer)?.to ?? direct.get(peer);
-
-      if (!current || !semver.validRange(needed)) continue;
-      if (satisfies(current, needed)) continue;
-      const match = stableVersions(await doc(peer), needed)[0];
-
-      if (match && semver.gt(match, current)) {
-        add(peer, match, `${change.name} ${change.to} needs ${needed}`);
-      } else {
-        warnings.push(
-          `${change.name} ${change.to} needs ${peer} ${needed}, but the project has ${current}`
-        );
-      }
-    }
-  }
-
   // Other dependencies that do not accept the new versions yet.
   for (const [name, current] of direct) {
     if (changes.has(name)) continue;
@@ -164,9 +160,7 @@ export async function resolveUpgrade(
 
         return !next || !semver.validRange(needed) || satisfies(next, needed);
       });
-    const match = stableVersions(dependent).find(
-      (v) => semver.gt(v, current) && accepts(v)
-    );
+    const match = nearest(stableVersions(dependent).filter(accepts), current);
     const [peer, needed] = blocked[0];
 
     if (match) {
@@ -175,6 +169,41 @@ export async function resolveUpgrade(
       warnings.push(
         `${name} ${current} accepts ${peer} ${needed} and has no release that accepts ${changes.get(peer)!.to}`
       );
+    }
+  }
+
+  // What the new versions require from the project's other dependencies. The
+  // map is read while it grows, so what an added package needs follows too.
+  for (const change of changes.values()) {
+    const peers = peerRanges(await doc(change.name), change.to);
+
+    for (const [peer, needed] of peers) {
+      const current = changes.get(peer)?.to ?? direct.get(peer);
+
+      if (!current || !semver.validRange(needed)) continue;
+      if (satisfies(current, needed)) continue;
+      const match = nearest(stableVersions(await doc(peer), needed), current);
+
+      if (match) {
+        add(peer, match, `${change.name} ${change.to} needs ${needed}`);
+      } else {
+        warnings.push(
+          `${change.name} ${change.to} needs ${peer} ${needed}, but the project has ${current}`
+        );
+      }
+    }
+  }
+
+  const moved = [...changes.values()].find((c) => isStorybook(c.name));
+
+  if (moved) {
+    const line = `~${semver.major(moved.to)}.${semver.minor(moved.to)}`;
+
+    for (const name of direct.keys()) {
+      if (!isStorybook(name) || changes.has(name)) continue;
+      const match = stableVersions(await doc(name), line)[0];
+
+      if (match) add(name, match, `kept in step with ${moved.name}`);
     }
   }
 
